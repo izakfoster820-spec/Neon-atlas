@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>ATLAS — A Living Universe of Exploration</title>
+    <meta
+      name="description"
+      content="Explore ATLAS, a living procedural 3D WebGL planetary system with real-time atmospheric scattering, analytical eclipse mechanics, custom GLSL worlds, and interactive orbital navigation."
+    />
+    <meta name="theme-color" content="#04070C" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Full-viewport 3D WebGL Canvas Container -->
+    <main id="viewport" class="viewport" aria-label="ATLAS 3D Interactive Universe">
+      <div id="canvas-mount" class="canvas-mount"></div>
+
+      <!-- 3D-to-2D Projected Reticle & Label Layer -->
+      <div id="reticle-layer" class="reticle-layer" aria-hidden="true"></div>
+
+      <!-- Cinematic Mode Letterbox Framing & Caption -->
+      <div id="cinema-frame" class="cinema-frame" aria-hidden="true">
+        <div class="cinema-bar cinema-bar--top"></div>
+        <div class="cinema-bar cinema-bar--bottom"></div>
+        <div class="cinema-caption">
+          <span id="cinema-index" class="mono-label">01</span>
+          <span id="cinema-title" class="cinema-title">Aurelia</span>
+          <span id="cinema-subtitle" class="cinema-subtitle">Primary Oceanic Tectonic World</span>
+        </div>
+        <button id="btn-exit-cinema" class="cinema-exit" type="button" aria-label="Exit cinematic mode">
+          Exit Cinema <kbd>C</kbd>
+        </button>
+      </div>
+
+      <!-- Top Instrument Header -->
+      <header id="hud-header" class="hud-header">
+        <div class="brand-cluster">
+          <div class="brand-title-row">
+            <h1 class="brand-wordmark">ATLAS</h1>
+            <span class="brand-divider" aria-hidden="true"></span>
+            <span class="brand-subtitle">Living Orbital Observatory</span>
+          </div>
+          <div class="brand-telemetry">
+            <button
+              id="btn-coords-secret"
+              class="telemetry-coords"
+              type="button"
+              title="System Ephemeris Coordinates"
+              aria-label="System ephemeris coordinates"
+            >
+              <span id="hud-epoch">EP 4029.14</span>
+              <span class="telemetry-sep">·</span>
+              <span id="hud-coords">RA 14h 29m · DEC −62°</span>
+            </button>
+            <span class="telemetry-sep">·</span>
+            <span id="hud-discovery" class="telemetry-discovery">01 / 06 ARCHIVED</span>
+          </div>
+        </div>
+
+        <!-- Live Astronomical Event Banner (Eclipse / Anomaly Signal) -->
+        <div id="event-banner" class="event-banner" role="status" aria-live="polite" hidden>
+          <span class="event-dot" aria-hidden="true"></span>
+          <span id="event-banner-text" class="event-banner-text"></span>
+          <button id="btn-event-action" class="event-banner-action" type="button" hidden></button>
+        </div>
+
+        <!-- Minimal Top-Right Controls -->
+        <nav class="hud-actions" aria-label="Observatory controls">
+          <button
+            id="btn-audio"
+            class="icon-btn"
+            type="button"
+            aria-label="Toggle ambient audio"
+            aria-pressed="false"
+            title="Ambient Soundscape (S)"
+          >
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M3.5 7.75H6.5L10.25 4.5V15.5L6.5 12.25H3.5V7.75Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" />
+              <path class="audio-wave" d="M13 7.25C14.1 8.1 14.75 9.0 14.75 10C14.75 11.0 14.1 11.9 13 12.75" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+              <path class="audio-wave" d="M15.1 5.25C16.7 6.5 17.5 8.1 17.5 10C17.5 11.9 16.7 13.5 15.1 14.75" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+              <path class="audio-mute-x" d="M13.2 7.8L17.2 11.8M17.2 7.8L13.2 11.8" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+            </svg>
+            <span class="btn-label">Audio</span>
+          </button>
+
+          <button
+            id="btn-constellation"
+            class="icon-btn"
+            type="button"
+            aria-label="Toggle constellation map and orbital overlays"
+            aria-pressed="false"
+            title="Constellation & Orrery Overlay (M)"
+          >
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.15" stroke-dasharray="2.5 2.5" />
+              <circle cx="10" cy="10" r="3.4" stroke="currentColor" stroke-width="1.15" />
+              <circle cx="10" cy="10" r="1.2" fill="currentColor" />
+              <circle cx="15.8" cy="6.2" r="1.2" fill="currentColor" />
+            </svg>
+            <span class="btn-label">Chart</span>
+          </button>
+
+          <button
+            id="btn-eclipse"
+            class="icon-btn"
+            type="button"
+            aria-label="Align next solar eclipse"
+            title="Align Solar Eclipse (E)"
+          >
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="11.5" cy="10" r="5.5" stroke="currentColor" stroke-width="1.2" />
+              <circle cx="8.5" cy="10" r="5.2" fill="#070B12" stroke="currentColor" stroke-width="1.2" />
+            </svg>
+            <span class="btn-label">Eclipse</span>
+          </button>
+
+          <button
+            id="btn-cinema"
+            class="icon-btn"
+            type="button"
+            aria-label="Toggle cinematic mode"
+            aria-pressed="false"
+            title="Cinematic Tour Mode (C)"
+          >
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <rect x="2.75" y="4.75" width="14.5" height="10.5" rx="1.25" stroke="currentColor" stroke-width="1.2" />
+              <path d="M8.5 7.8L12.75 10L8.5 12.2V7.8Z" fill="currentColor" />
+            </svg>
+            <span class="btn-label">Cinema</span>
+          </button>
+
+          <button
+            id="btn-reset"
+            class="icon-btn"
+            type="button"
+            aria-label="Reset camera view"
+            title="Reset Camera (R)"
+          >
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M4.25 9.75A5.75 5.75 0 1 1 6.1 14.0" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+              <path d="M4.25 5.75V9.75H8.25" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="btn-label">Reset</span>
+          </button>
+
+          <button
+            id="btn-help"
+            class="icon-btn icon-btn--compact"
+            type="button"
+            aria-label="Toggle controls guide"
+            aria-pressed="false"
+            title="Navigation & Shortcuts (?)"
+          >
+            <span class="mono-glyph">?</span>
+          </button>
+        </nav>
+      </header>
+
+      <!-- Interactive Polar Constellation / Star Chart Panel (Left side when toggled) -->
+      <aside id="constellation-panel" class="constellation-panel" aria-label="Orbital Constellation Chart" hidden>
+        <div class="panel-header">
+          <div>
+            <div class="mono-kicker">EPHEMERIS · TOP-DOWN</div>
+            <h2 class="panel-title-sm">Constellation Chart</h2>
+          </div>
+          <button id="btn-close-chart" class="close-btn" type="button" aria-label="Close constellation chart">×</button>
+        </div>
+        <div class="chart-canvas-wrap">
+          <canvas id="constellation-canvas" width="300" height="300"></canvas>
+        </div>
+        <div class="chart-footer">
+          <span>Click any body to engage transit</span>
+          <span id="chart-sun-bearing" class="mono-value">SOLIS +030°</span>
+        </div>
+      </aside>
+
+      <!-- Celestial Body Scientific Inspector Drawer (Right side) -->
+      <aside id="inspector-drawer" class="inspector-drawer" aria-label="Celestial Body Profile" aria-hidden="true">
+        <div class="inspector-inner">
+          <div class="inspector-top">
+            <div class="inspector-catalog">
+              <span id="inspector-index" class="mono-kicker">BODY 01</span>
+              <span class="kicker-dot">·</span>
+              <span id="inspector-class" class="mono-kicker">SUPER-TERRESTRIAL</span>
+            </div>
+            <button id="btn-close-inspector" class="close-btn" type="button" aria-label="Close inspector">×</button>
+          </div>
+
+          <div class="inspector-hero">
+            <h2 id="inspector-name" class="inspector-name">Aurelia</h2>
+            <p id="inspector-designation" class="inspector-designation">ATLAS-I · Primary Oceanic Tectonic Archive</p>
+          </div>
+
+          <p id="inspector-description" class="inspector-description"></p>
+
+          <section class="inspector-section" aria-label="Atmospheric composition">
+            <div class="section-heading">
+              <span>ATMOSPHERE</span>
+              <span id="inspector-atmo-pressure" class="mono-value">1.38 bar</span>
+            </div>
+            <div id="inspector-atmo-bar" class="atmo-bar" role="img" aria-label="Atmospheric gas ratio bar"></div>
+            <div id="inspector-atmo-legend" class="atmo-legend"></div>
+          </section>
+
+          <section class="inspector-section" aria-label="Scientific profile">
+            <div class="section-heading">
+              <span>SCIENTIFIC PROFILE</span>
+              <span id="inspector-status-badge" class="status-tag">IN TRANSIT</span>
+            </div>
+            <dl id="inspector-metrics" class="metrics-grid"></dl>
+          </section>
+
+          <section class="inspector-section inspector-live" aria-label="Live orbital telemetry">
+            <div class="section-heading">
+              <span>LIVE TELEMETRY</span>
+              <span id="inspector-eclipse-state" class="mono-value">SOLAR LIT</span>
+            </div>
+            <div class="live-row">
+              <div>
+                <div class="metric-label">DISTANCE TO PRIME</div>
+                <div id="live-distance" class="metric-value">0.00 Mm</div>
+              </div>
+              <div>
+                <div class="metric-label">ILLUMINATION</div>
+                <div id="live-phase" class="metric-value">64%</div>
+              </div>
+              <div>
+                <div class="metric-label">VELOCITY</div>
+                <div id="live-velocity" class="metric-value">0.0 km/s</div>
+              </div>
+            </div>
+          </section>
+
+          <div class="inspector-nav">
+            <button id="btn-inspector-prev" class="subtle-action-btn" type="button">← Previous</button>
+            <button id="btn-inspector-overview" class="subtle-action-btn" type="button">Overview</button>
+            <button id="btn-inspector-next" class="subtle-action-btn" type="button">Next →</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Minimal Bottom Navigation & Simulation Dock -->
+      <footer id="hud-dock" class="hud-dock">
+        <div class="dock-inner">
+          <!-- Celestial Body Navigator -->
+          <div class="dock-nav" role="navigation" aria-label="Celestial bodies">
+            <button id="btn-prev-body" class="dock-arrow" type="button" aria-label="Previous celestial body" title="Previous Body (←)">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <div id="body-rail" class="body-rail" role="tablist" aria-label="Select celestial body"></div>
+            <button id="btn-next-body" class="dock-arrow" type="button" aria-label="Next celestial body" title="Next Body (→)">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="dock-divider" aria-hidden="true"></div>
+
+          <!-- Orbital Motion Controls -->
+          <div class="dock-sim" aria-label="Orbital simulation controls">
+            <button
+              id="btn-play-pause"
+              class="sim-play-btn"
+              type="button"
+              aria-label="Pause orbital motion"
+              aria-pressed="false"
+              title="Pause / Resume Orbit (Space)"
+            >
+              <svg class="icon-pause" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="4" y="3.25" width="2.5" height="9.5" rx="0.6" fill="currentColor" />
+                <rect x="9.5" y="3.25" width="2.5" height="9.5" rx="0.6" fill="currentColor" />
+              </svg>
+              <svg class="icon-play" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M4.75 3.3L12.5 8L4.75 12.7V3.3Z" fill="currentColor" />
+              </svg>
+            </button>
+
+            <div class="speed-control" title="Simulation Speed">
+              <label for="speed-slider" class="sr-only">Orbital simulation speed</label>
+              <input
+                id="speed-slider"
+                class="speed-slider"
+                type="range"
+                min="0.1"
+                max="6"
+                step="0.1"
+                value="1"
+                aria-label="Orbital simulation speed"
+              />
+              <button id="btn-speed-cycle" class="speed-readout" type="button" title="Click to cycle speed presets">1.0×</button>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      <!-- Subtle Keyboard & Interaction Guide Modal -->
+      <div id="help-modal" class="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+        <div class="help-card">
+          <div class="panel-header">
+            <div>
+              <div class="mono-kicker">OBSERVATORY MANUAL</div>
+              <h2 id="help-title" class="panel-title-sm">Controls & Exploration</h2>
+            </div>
+            <button id="btn-close-help" class="close-btn" type="button" aria-label="Close controls guide">×</button>
+          </div>
+          <div class="help-grid">
+            <div class="help-row"><span>Drag / Touch</span><span class="mono-value">Orbit & Inspect</span></div>
+            <div class="help-row"><span>Scroll / Pinch</span><span class="mono-value">Smooth Zoom</span></div>
+            <div class="help-row"><span>Click World</span><span class="mono-value">Focus & Telemetry</span></div>
+            <div class="help-row"><span><kbd>Space</kbd></span><span class="mono-value">Pause / Resume Orbits</span></div>
+            <div class="help-row"><span><kbd>←</kbd> <kbd>→</kbd> / <kbd>1</kbd>–<kbd>7</kbd></span><span class="mono-value">Navigate Worlds</span></div>
+            <div class="help-row"><span><kbd>M</kbd></span><span class="mono-value">Constellation Chart</span></div>
+            <div class="help-row"><span><kbd>E</kbd></span><span class="mono-value">Align Solar Eclipse</span></div>
+            <div class="help-row"><span><kbd>C</kbd></span><span class="mono-value">Cinematic Mode</span></div>
+            <div class="help-row"><span><kbd>R</kbd> / <kbd>Esc</kbd></span><span class="mono-value">Reset View / Close Panel</span></div>
+          </div>
+          <p class="help-hint">
+            Tip: Survey all six primary worlds — or search the high-inclination outer void — to uncover an uncatalogued gravitational anomaly.
+          </p>
+        </div>
+      </div>
+
+      <!-- Opening Preloader Overlay -->
+      <div id="preloader" class="preloader" aria-live="polite">
+        <div class="preloader-inner">
+          <div class="preloader-emblem" aria-hidden="true">
+            <span class="emblem-ring"></span>
+            <span class="emblem-core"></span>
+          </div>
+          <div class="preloader-title">ATLAS</div>
+          <div id="preloader-status" class="preloader-status">INITIALIZING PROCEDURAL EPHEMERIS</div>
+          <div class="preloader-bar">
+            <div id="preloader-fill" class="preloader-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- WebGL / Runtime Error Fallback -->
+      <div id="error-fallback" class="error-fallback" role="alert" hidden>
+        <div class="error-card">
+          <div class="mono-kicker">WEBGL RENDERER UNAVAILABLE</div>
+          <h2 class="inspector-name">Atlas Observatory Offline</h2>
+          <p id="error-message" class="inspector-description">
+            Your browser or graphics context could not initialize WebGL rendering. Please enable hardware acceleration or try a WebGL-capable browser.
+          </p>
+          <button id="btn-retry-webgl" class="subtle-action-btn" type="button">Retry Initialization</button>
+        </div>
+      </div>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
